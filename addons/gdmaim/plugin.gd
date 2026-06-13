@@ -114,7 +114,7 @@ func _export_init() -> bool:
 	var plug : String = get_script().resource_path
 	
 	if !plug.begins_with("res://"):
-		false
+		return false
 		
 	plug = plug.get_base_dir().path_join("*")
 	
@@ -137,5 +137,6 @@ func _export_init() -> bool:
 			
 		if dirty:
 			config.save(path)
+			print("GDMaim - Added \"", plug, "\" to exclude_filter in export_presets.cfg to prevent plugin files from being included in exports.")
 	config = null
 	return dirty

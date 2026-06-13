@@ -24,8 +24,8 @@ static func write(new_text : String) -> void:
 
 
 static func get_log(target : Variant) -> String:
-	return logs[target].trim_suffix("\n")
+	return logs.get(target, "").trim_suffix("\n")
 
 
 static func get_current() -> String:
-	return logs[current_log].trim_suffix("\n")
+	return logs.get(current_log, "").trim_suffix("\n")

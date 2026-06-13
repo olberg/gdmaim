@@ -19,15 +19,18 @@ func _init(characters : String) -> void:
 
 func get_next() -> String:
 	_idx += 1
+	if _idx >= _data.length():
+		return ""
 	if _data[_idx] == "\n":
 		_line += 1
 		_col = 0
 	else:
 		_col += 1
-	return _data[_idx] if _idx < _data.length() else ""
+	return _data[_idx]
 
 func peek(offset : int = 1) -> String:
-	return _data[_idx + offset] if _idx + offset < _data.length() else ""
+	var pos : int = _idx + offset
+	return _data[pos] if pos >= 0 and pos < _data.length() else ""
 
 
 func is_eof() -> bool:
