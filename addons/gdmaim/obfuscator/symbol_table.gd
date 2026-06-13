@@ -14,8 +14,9 @@ var _global_symbols : Dictionary
 var _local_symbols : Array[Symbol]
 var _export_symbols : Dictionary
 var _symbol_paths : Array[SymbolPath]
-var _id_list : PackedStringArray
+var _id_set : Dictionary
 var _id_table : Dictionary
+var _custom_id_table : Dictionary
 var _unique_ids : Dictionary
 
 var _custom_seed : int = 0
@@ -166,28 +167,45 @@ func _generate_symbol_name(source_name : String, unique : bool = false) -> Strin
 	var id : String
 	
 	if _custom_seed != 0:
+		# Cached per (custom_seed, source_name): the same string with the same custom
+		# seed must always produce the same name, while a different custom seed must
+		# produce a different one — so the plain _id_table cache cannot be used here.
+		var custom_key : String = str(_custom_seed) + ":" + source_name
+		if !unique and _custom_id_table.has(custom_key):
+			return _custom_id_table[custom_key]
+
 		random.seed = hash(source_name) + source_name.length() + _custom_seed
-		
-		var _id : String = settings.symbol_prefix
-		for j in target_length:
-			_id += settings.symbol_characters[random.randi() % settings.symbol_characters.length()]
-		id = _id
-		
-	else:
-		random.seed = hash(source_name) + source_name.length() + _seed
-	
-		while !id or _id_list.has(id):
+
+		while !id or _id_set.has(id):
 			var _id : String = settings.symbol_prefix
 			for j in target_length:
 				_id += settings.symbol_characters[random.randi() % settings.symbol_characters.length()]
-			if !id and unique and _id_list.has(_id):
+			if !id and unique and _id_set.has(_id):
 				_unique_ids[source_name] = _unique_ids.get(source_name, 0) + 1
 				random.seed += _unique_ids[source_name]
 			else:
 				target_length += 1
 			id = _id
-		
-		_id_list.append(id)
+
+		_id_set[id] = true
+		if !unique:
+			_custom_id_table[custom_key] = id
+
+	else:
+		random.seed = hash(source_name) + source_name.length() + _seed
+
+		while !id or _id_set.has(id):
+			var _id : String = settings.symbol_prefix
+			for j in target_length:
+				_id += settings.symbol_characters[random.randi() % settings.symbol_characters.length()]
+			if !id and unique and _id_set.has(_id):
+				_unique_ids[source_name] = _unique_ids.get(source_name, 0) + 1
+				random.seed += _unique_ids[source_name]
+			else:
+				target_length += 1
+			id = _id
+
+		_id_set[id] = true
 		if !unique:
 			_id_table[source_name] = id
 		

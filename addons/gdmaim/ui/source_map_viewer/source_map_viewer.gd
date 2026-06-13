@@ -41,6 +41,7 @@ func _ready() -> void:
 	fix_font_colors.call()
 	theme_changed.connect(fix_font_colors)
 
+	set_process(false)
 	visibility_changed.connect(_on_visibility_changed)
 	theme_changed.connect(_setup_syntax_highlighter)
 	
@@ -275,6 +276,7 @@ func _unlock_caret() -> void:
 
 
 func _on_visibility_changed() -> void:
+	set_process(visible)
 	if visible:
 		_setup_syntax_highlighter()
 

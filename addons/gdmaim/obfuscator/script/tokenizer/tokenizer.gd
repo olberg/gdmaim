@@ -493,7 +493,86 @@ func _read_operator() -> void:
 
 
 func _read_number() -> void:
-	_add_number_literal(_read_while(_is_literal_digit))
+	var result : String = ""
+
+	# Consume the first digit (entry guarantees peek() is a digit)
+	var first : String = _stream.peek()
+	result += first
+	_stream.get_next()
+
+	# Check for 0x / 0X (hex) or 0b / 0B (binary) prefix
+	if first == "0" and not _stream.is_eof():
+		var second : String = _stream.peek()
+		if second == "x" or second == "X":
+			result += second
+			_stream.get_next()
+			# Hex mode: consume hex digits and underscores
+			while not _stream.is_eof():
+				var ch : String = _stream.peek()
+				if "0123456789abcdefABCDEF_".contains(ch):
+					result += ch
+					_stream.get_next()
+				else:
+					break
+			_add_number_literal(result)
+			_can_be_nodepath = false
+			return
+		elif second == "b" or second == "B":
+			result += second
+			_stream.get_next()
+			# Binary mode: consume 0, 1, and underscores
+			while not _stream.is_eof():
+				var ch : String = _stream.peek()
+				if ch == "0" or ch == "1" or ch == "_":
+					result += ch
+					_stream.get_next()
+				else:
+					break
+			_add_number_literal(result)
+			_can_be_nodepath = false
+			return
+
+	# Decimal mode
+	var has_dot : bool = false
+	var has_exp : bool = false
+	while not _stream.is_eof():
+		var ch : String = _stream.peek()
+		if ch == "_" or "0123456789".contains(ch):
+			result += ch
+			_stream.get_next()
+		elif ch == "." and not has_dot and not has_exp:
+			# Only consume the dot if followed by a digit
+			var after_dot : String = _stream.peek(2)
+			if "0123456789".contains(after_dot):
+				has_dot = true
+				result += ch
+				_stream.get_next()
+			else:
+				break
+		elif (ch == "e" or ch == "E") and not has_exp:
+			# Exponent: must be followed by digit, or +/- then digit
+			var next1 : String = _stream.peek(2)
+			if "0123456789".contains(next1):
+				has_exp = true
+				result += ch
+				_stream.get_next()
+			elif (next1 == "+" or next1 == "-") and not _stream.is_eof():
+				var next2 : String = _stream.peek(3)
+				if "0123456789".contains(next2):
+					has_exp = true
+					result += ch
+					_stream.get_next()
+					# Consume the sign (+/-)
+					result += _stream.peek()
+					_stream.get_next()
+				else:
+					break
+			else:
+				break
+		else:
+			break
+
+	_add_number_literal(result)
 	_can_be_nodepath = false
 
 

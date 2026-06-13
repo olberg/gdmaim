@@ -128,13 +128,20 @@ func get_class_symbol() -> SymbolTable.Symbol:
 	return parser.get_class_symbol() if parser else null
 
 
+static var _c_format_specifier : RegEx = null:
+	get:
+		if null == _c_format_specifier:
+			_c_format_specifier = RegEx.create_from_string("(%[\\d\\.]*[a-zA-Z]|\\{\\d+\\})", false)
+		return _c_format_specifier
+
+
 func _string_obfuscation(token : Token) -> void:
 	if !token.is_string_literal():
 		return
-	
+
 	var str : String = token.get_value(false)
-	
-	var regex : RegEx = RegEx.create_from_string("(%[\\d\\.]*[a-zA-Z]|\\{\\d+\\})", false)
+
+	var regex : RegEx = _c_format_specifier
 	if regex.is_valid():
 		var fragments : PackedStringArray = []
 		var candy_holders : PackedStringArray = []
@@ -451,7 +458,10 @@ func _is_exclude_required(src : String) -> bool:
 
 func _is_exclude_path(path : String) -> bool:
 	for value : String in _Settings.current.exclude_files:
-		if path.begins_with(value):
+		var dir : String = value.trim_suffix("/")
+		# Match only on path-segment or extension boundaries, so that excluding
+		# "res://foo" covers "res://foo/bar.gd" and "res://foo.gd", but not "res://foobar.gd".
+		if path == dir or path.begins_with(dir + "/") or path.begins_with(dir + "."):
 			return true
 	return false
 

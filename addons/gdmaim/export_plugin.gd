@@ -226,9 +226,14 @@ func _export_end() -> void:
 	
 	_build_data_path(settings.source_map_path)
 	var files : PackedStringArray
+	var _sm_basename : String = _export_path.get_file().get_basename()
 	for filepath in DirAccess.get_files_at(settings.source_map_path):
-		if filepath.begins_with(_export_path.get_file().get_basename()) and filepath.length() == _source_map_filename.length():
-			files.append(filepath)
+		# Match "<basename><ISO-datetime with ':' replaced by '.'>.gd.map"
+		# Check prefix, suffix, and that the middle part (datetime) has the correct length.
+		if filepath.begins_with(_sm_basename) and filepath.ends_with(SOURCE_MAP_EXT):
+			var middle : String = filepath.substr(_sm_basename.length(), filepath.length() - _sm_basename.length() - SOURCE_MAP_EXT.length())
+			if middle.length() == _source_map_filename.length() - _sm_basename.length() - SOURCE_MAP_EXT.length():
+				files.append(filepath)
 	files.sort()
 	files.reverse()
 	for i in range(files.size() - 1, maxi(-1, settings.source_map_max_files - 2), -1):
