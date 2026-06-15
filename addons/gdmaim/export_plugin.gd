@@ -33,8 +33,6 @@ var _rgx : RegEx
 var _godot_files : GodotFiles
 var _compiler
 var _compress_mode : int
-var _space_rgx : RegEx
-var _space_tabs_size : int
 
 #region addon_path
 static var _addon_path : String = "res://addons/gdmaim/"
@@ -74,14 +72,7 @@ func _export_begin(features : PackedStringArray, is_debug : bool, path : String,
 		
 	# Get current addon folder
 	_addon_path = _get_addon_path()
-	
-	_space_tabs_size = 4
-	var editor : EditorSettings = EditorInterface.get_editor_settings()
-	if editor:
-		var value = editor.get_setting("text_editor/behavior/indent/size")
-		if value is int:
-			_space_tabs_size = value
-	
+
 	_convert_text_resources_to_binary = ProjectSettings.get_setting("editor/export/convert_text_resources_to_binary", false)
 	if _convert_text_resources_to_binary:
 		#push_warning("GDMaim: The project setting 'editor/export/convert_text_resources_to_binary' being enabled might significantly affect the time it takes to export")
@@ -291,7 +282,6 @@ func _export_end() -> void:
 	_src_obfuscators.clear()
 	_res_obfuscators.clear()
 	_Logger.clear_all()
-	_space_rgx = null
 
 
 func _export_file(path : String, type : String, features : PackedStringArray) -> void:
@@ -402,7 +392,7 @@ func _parse_script(path : String) -> void:
 			_Logger.write("---------- " + " Parsing script embedded " + embedded_path + " ----------")
 
 
-			obfuscator.parse(_space2tabs(_source_code), _symbols, _symbols.create_global_symbol(_autoloads[embedded_path]) if _autoloads.has(embedded_path) else null)
+			obfuscator.parse(_source_code, _symbols, _symbols.create_global_symbol(_autoloads[embedded_path]) if _autoloads.has(embedded_path) else null)
 			obfuscator.check_exclusion_source(path, _source_code)
 
 			_Logger.write("\nAbstract Syntax Tree\n" + obfuscator._ast.print_tree(-1))
@@ -419,7 +409,7 @@ func _parse_script(path : String) -> void:
 	_Logger.write("Export log for '" + path + "'\n")
 	_Logger.write("---------- " + " Parsing script " + path + " ----------")
 	
-	obfuscator.parse(_space2tabs(source_code), _symbols, _symbols.create_global_symbol(_autoloads[path]) if _autoloads.has(path) else null)
+	obfuscator.parse(source_code, _symbols, _symbols.create_global_symbol(_autoloads[path]) if _autoloads.has(path) else null)
 	obfuscator.check_exclusion_source(path, source_code)
 	
 	if obfuscator.get_class_symbol():
@@ -618,38 +608,3 @@ static func _generate_uuid(path : String) -> String:
 	bytes[8] = (bytes[8] & 0x3f) | 0x80
 	return "%02x%02x%02x%02x-%02x%02x-%02x%02x-%02x%02x-%02x%02x%02x%02x%02x%02x" % (bytes as Array)
 
-func _space2tabs(src: String) -> String:
-	# Converts leading indentation spaces to tabs, line by line.
-	# Only the leading whitespace of each line is modified; spaces inside string
-	# literals and elsewhere in the line are left untouched.
-	# Note: leading spaces in multiline string literals (""") are still affected —
-	# this is a known accepted limitation.
-	if _space_rgx == null:
-		_space_rgx = RegEx.create_from_string("^([ \t]*)")
-	var n : int = _space_tabs_size
-	var lines : PackedStringArray = src.split("\n", true)
-	for i in lines.size():
-		var line : String = lines[i]
-		var m : RegExMatch = _space_rgx.search(line)
-		if m == null:
-			continue
-		var leading : String = m.get_string(1)
-		if leading.is_empty():
-			continue
-		# Count existing tabs and spaces in the leading whitespace, then convert
-		# every N consecutive spaces to one tab (existing tabs are kept as-is).
-		var tabs : int = 0
-		var spaces : int = 0
-		for ch in leading:
-			if ch == "\t":
-				# A tab that was already there counts as one indent level.
-				tabs += 1
-				spaces = 0 # reset any partial space run before this tab
-			else:
-				spaces += 1
-				if spaces == n:
-					tabs += 1
-					spaces = 0
-		var new_leading : String = "\t".repeat(tabs) + " ".repeat(spaces)
-		lines[i] = new_leading + line.substr(leading.length())
-	return "\n".join(lines)

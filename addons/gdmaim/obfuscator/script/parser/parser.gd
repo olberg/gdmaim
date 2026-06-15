@@ -63,8 +63,12 @@ func _parse_block_with_callback(parent : AST.ASTNode, indentation : int, token_p
 
 func _parse_block(parent : AST.ASTNode, indentation : int) -> AST.Sequence:
 	return _parse_block_with_callback(parent, indentation, func(ast : AST.Sequence, line : Tokenizer.Line, token : Token, indentation : int):
-		if parent is AST.Match and token.is_punctuator(":") and line.get_indentation() == indentation + 1:
-			ast.statements.append(_parse_block(ast, indentation + 1))
+		# A match-case clause sits one nesting level below the `match`. Detect it by
+		# relative depth rather than `indentation + 1`, since indentation is measured
+		# in raw whitespace characters (tabs=1/level, but spaces=N/level), so a case
+		# clause is not necessarily exactly one unit deeper than the match.
+		if parent is AST.Match and token.is_punctuator(":") and line.get_indentation() > indentation:
+			ast.statements.append(_parse_block(ast, line.get_indentation()))
 		else:
 			var statement : AST.ASTNode = _parse_statement(ast)
 			if statement:
